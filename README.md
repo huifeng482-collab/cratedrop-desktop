@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/icon.png" width="112" alt="CrateDrop Radio Icon" />
+</p>
+
 # CrateDrop Desktop (CD-02)
 
 > 基于 [CrateDrop](https://www.cratedrop.app) 唱片数据与 YouTube 音源的极简桌面听歌挖宝客户端（Electron / Windows）。

@@ -6,6 +6,7 @@ const crateService = require('./crateService');
 
 const PARTITION = 'persist:cratedrop';
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
+const APP_ICON_PATH = path.join(__dirname, '..', '..', 'assets', 'icon.png');
 
 let mainWindow = null;
 let youtubeLoginWindow = null;
@@ -175,6 +176,7 @@ async function createMainWindow() {
     minHeight: 620,
     frame: false,
     title: 'CrateDrop',
+    icon: APP_ICON_PATH,
     backgroundColor: '#F2EFE9',
     show: false,
     webPreferences: {
@@ -206,6 +208,7 @@ function openYoutubeLoginWindow() {
     width: 500,
     height: 680,
     title: '登录 YouTube Premium 账户 · CrateDrop',
+    icon: APP_ICON_PATH,
     backgroundColor: '#F2EFE9',
     autoHideMenuBar: true,
     parent: mainWindow || undefined,
@@ -237,6 +240,7 @@ function openCrateDropLoginWindow() {
     width: 500,
     height: 700,
     title: '登录 CrateDrop 账户 · CrateDrop',
+    icon: APP_ICON_PATH,
     backgroundColor: '#F2EFE9',
     autoHideMenuBar: true,
     parent: mainWindow || undefined,
