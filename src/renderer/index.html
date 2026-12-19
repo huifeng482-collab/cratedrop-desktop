@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>CrateDrop</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- ===== 顶栏（极简单行 + 无边框窗口拖拽） ===== -->
+      <header id="topBar" class="top-bar">
+        <div class="top-bar-left">
+          <button id="statusFilterBtn" class="status-pill" title="点击修改筛选条件">
+            <span class="signal-dot"></span>
+            <span id="statusLabel" class="status-label">爵士 · 1960–1975 · 冷门 &lt;5K</span>
+            <span id="statusChevron" class="status-chevron">⌄</span>
+          </button>
+          <button id="exitModeBtn" class="flat-mini-btn hidden" title="退出当前专题模式">× 退出模式</button>
+          <button id="openMenuBtn" class="flat-mini-btn mono" title="打开全功能目录 (M)">00 // 目录</button>
+        </div>
+
+        <div class="top-bar-drag"></div>
+
+        <div class="top-bar-right">
+          <button id="immersiveToggleBtn" class="flat-ghost-btn" title="进入沉浸模式 (F)">
+            <span class="mini-icon">◎</span>
+            <span>沉浸模式</span>
+          </button>
+          <div class="window-controls">
+            <button id="winMinBtn" class="win-btn" title="最小化">—</button>
+            <button id="winMaxBtn" class="win-btn" title="最大化 / 还原">□</button>
+            <button id="winCloseBtn" class="win-btn win-close" title="关闭">×</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- ===== 主舞台：居中收束双栏（左：封面/示波器 · 右：极简歌名与同步歌词） ===== -->
+      <main id="stage" class="stage">
+        <div class="stage-grid">
+          <!-- 左栏：1:1 细框容器（封面 / 实验室示波器双切） -->
+          <section class="left-panel">
+            <div id="visualFrame" class="visual-frame">
+              <!-- 唱片封面 -->
+              <div id="coverView" class="visual-layer cover-layer">
+                <img id="coverImg" class="cover-img hidden" alt="Album cover" />
+                <div id="coverPlaceholder" class="cover-placeholder mono">DIGGING···</div>
+              </div>
+
+              <!-- 60fps 精密示波器 -->
+              <div id="oscView" class="visual-layer osc-layer hidden">
+                <canvas id="oscCanvas" class="osc-canvas"></canvas>
+                <div class="osc-submodes">
+                  <button class="osc-mode-btn active" data-osc="wave">OSC</button>
+                  <button class="osc-mode-btn" data-osc="fft">FFT</button>
+                  <button class="osc-mode-btn" data-osc="xy">XY</button>
+                </div>
+              </div>
+
+              <!-- 封面 / 示波器极轻角落切换 -->
+              <div class="visual-switch">
+                <button id="modeCoverBtn" class="visual-switch-btn active">封面</button>
+                <button id="modeOscBtn" class="visual-switch-btn">示波器</button>
+              </div>
+            </div>
+
+            <!-- 左栏底部极简等宽读数（正常态显编目号/示波读数，沉浸态显曲名+艺人） -->
+            <div class="left-caption">
+              <div id="leftMetaLine" class="mono left-meta-line">CRATEDROP CD-02 · STANDBY</div>
+              <div id="immersiveTitleBlock" class="immersive-title-block">
+                <div id="immTitle" class="imm-title">按下 DIG 开始挖宝</div>
+                <div id="immArtist" class="imm-artist">CrateDrop</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 右栏：只保留歌名 + 极简副信息 + 同步滚动歌词（角落极轻无边框切档案） -->
+          <section class="right-panel">
+            <div class="track-header">
+              <h1 id="trackTitle" class="track-title">正在翻找唱片箱…</h1>
+              <div class="track-sub-row">
+                <div id="trackSubtitle" class="track-subtitle">CrateDrop · 哑光极简桌面端</div>
+                <div class="right-micro-switch">
+                  <button id="rightLyricsTab" class="micro-link active">歌词</button>
+                  <span class="micro-sep">/</span>
+                  <button id="rightInfoTab" class="micro-link">档案</button>
+                </div>
+              </div>
+              <div id="noticeBar" class="notice-bar hidden"></div>
+            </div>
+
+            <!-- 歌词视图（主视图 + 沉浸态共享） -->
+            <div id="lyricsPane" class="lyrics-pane">
+              <div id="lyricsScroll" class="lyrics-scroll">
+                <div class="lyric-empty">正在等待唱片加载…</div>
+              </div>
+              <!-- 示波器感实时基线波形 -->
+              <div class="lyric-osc-wrap">
+                <canvas id="lyricBaselineCanvas" class="lyric-baseline-canvas"></canvas>
+              </div>
+            </div>
+
+            <!-- 极简档案视图（按需切换，零臃肿卡片） -->
+            <div id="archivePane" class="archive-pane hidden">
+              <div id="archiveContent" class="archive-content"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 沉浸态轻点唤醒提示（仅鼠标移动瞬间微现） -->
+        <button id="exitImmersiveFloat" class="exit-immersive-float mono hidden">退出沉浸 [ESC]</button>
+      </main>
+
+      <!-- ===== 底部收束控制栏（工业刻度进度条 + 三段控条 + 厚实立体信号红 DIG 键） ===== -->
+      <footer id="bottomDock" class="bottom-dock">
+        <div class="dock-inner">
+          <!-- 工业风竖向刻度进度条 -->
+          <div class="seek-section">
+            <canvas id="seekCanvas" class="seek-canvas"></canvas>
+            <div class="seek-times mono">
+              <span id="timeCurrent">00:00</span>
+              <span id="timeDuration">--:--</span>
+            </div>
+          </div>
+
+          <!-- 三段控制区：左右边缘去框轻量化，与上方进度条左右严丝合缝对齐 -->
+          <div class="control-row">
+            <div class="ctrl-left">
+              <div class="mini-track">
+                <div id="dockTitle" class="mini-track-title">—</div>
+                <div id="dockArtist" class="mini-track-artist">—</div>
+              </div>
+              <span class="ctrl-divider"></span>
+              <button id="favBtn" class="ghost-action-btn" title="收藏到唱片箱">
+                <span id="favStar" class="star-glyph">☆</span>
+                <span id="favLabel">收藏</span>
+              </button>
+            </div>
+
+            <div class="ctrl-center">
+              <button id="playPauseBtn" class="flat-ctrl-btn play-btn" title="播放 / 暂停 (Space)">
+                <span id="playGlyph" class="play-glyph">▶</span>
+                <span id="playLabel">播放</span>
+              </button>
+
+              <!-- 全屏唯一立体元素：宽幅厚实信号红 DIG 机械按键（带左右 4 道横向防滑凹槽） -->
+              <button id="digBtn" class="dig-key" title="抽取下一张唱片 (D)">
+                <span class="dig-key-cap">
+                  <span class="dig-grooves">
+                    <i></i><i></i><i></i><i></i>
+                  </span>
+                  <span id="digText" class="dig-text">DIG</span>
+                  <span class="dig-grooves">
+                    <i></i><i></i><i></i><i></i>
+                  </span>
+                </span>
+              </button>
+            </div>
+
+            <div class="ctrl-right">
+              <div class="volume-ruler-wrap" title="拖动或滚轮调节音量，点击 VOL 静音">
+                <button id="volMuteBtn" class="vol-label mono" type="button">VOL</button>
+                <canvas id="volumeCanvas" class="vol-canvas"></canvas>
+                <span id="volReadout" class="vol-readout mono">85</span>
+              </div>
+              <span class="ctrl-divider"></span>
+              <button id="ytOpenBtn" class="ghost-action-btn ghost-action-edge-right" title="在浏览器打开 YouTube">YouTube</button>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      <!-- ===== 00 // 全功能目录与二级纯平子页浮层 ===== -->
+      <section id="menuOverlay" class="menu-overlay hidden">
+        <div class="menu-topbar">
+          <div class="menu-title-group">
+            <button id="menuBackBtn" class="flat-mini-btn hidden">‹ 目录</button>
+            <div>
+              <h2 id="menuHeading" class="menu-heading">00 // 全功能目录</h2>
+              <div id="menuSubheading" class="menu-subheading mono">CRATEDROP CD-02 DESKTOP · 功能索引</div>
+            </div>
+          </div>
+          <button id="menuCloseBtn" class="close-outline-btn">× 关闭</button>
+        </div>
+
+        <div id="menuBody" class="menu-body"></div>
+      </section>
+
+      <!-- ===== YouTube IFrame 宿主容器（默认合规隐蔽，点“画面”可前台浮层查看） ===== -->
+      <div id="ytHostWrapper" class="yt-host-hidden">
+        <div id="ytOverlayHeader" class="yt-overlay-header hidden">
+          <span class="mono">YOUTUBE EMBED · 实时画面</span>
+          <div class="yt-overlay-actions">
+            <button id="ytReloadBtn" class="flat-mini-btn">重载</button>
+            <button id="ytHideBtn" class="close-outline-btn">收起</button>
+          </div>
+        </div>
+        <div id="ytPlayerMount" class="yt-player-mount"></div>
+      </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

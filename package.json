@@ -1,0 +1,33 @@
+{
+  "name": "cratedrop-desktop",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "CrateDrop CD-02 Minimalist Desktop Client (Braun / Teenage Engineering Style)",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "build": "electron-builder --win dir",
+    "build:portable": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "app.cratedrop.desktop",
+    "productName": "CrateDrop",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "dir"
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  }
+}
