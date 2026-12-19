@@ -23,7 +23,12 @@ const state = {
     journeyStamps: {},
     preferences: {
       immersiveDelaySeconds: 12,
+      autoPlayNext: true,
+      dailyPopupEnabled: true,
+      lastDailyPopupDate: null,
       youtubeSignedInHint: false,
+      crateDropSignedInHint: false,
+      crateDropLabel: null,
       leftVisualMode: 'cover',
       oscMode: 'wave',
       savedFilter: {
@@ -51,6 +56,7 @@ const state = {
   lyrics: { status: 'idle', lines: [], plain: null, instrumental: false, activeIndex: -1 },
   isImmersive: false,
   menuDest: null,
+  dailyModalData: null,
   showVideoOverlay: false,
   seenReleaseIds: [],
   seenVideoIds: [],
@@ -145,6 +151,16 @@ const el = {
   ytReloadBtn: document.getElementById('ytReloadBtn'),
   ytHideBtn: document.getElementById('ytHideBtn'),
   ytPlayerMount: document.getElementById('ytPlayerMount'),
+  dailyModalOverlay: document.getElementById('dailyModalOverlay'),
+  dailyModalDate: document.getElementById('dailyModalDate'),
+  dailyModalCloseBtn: document.getElementById('dailyModalCloseBtn'),
+  dailyModalCover: document.getElementById('dailyModalCover'),
+  dailyModalCoverPlaceholder: document.getElementById('dailyModalCoverPlaceholder'),
+  dailyModalTitle: document.getElementById('dailyModalTitle'),
+  dailyModalMeta: document.getElementById('dailyModalMeta'),
+  dailyModalLabel: document.getElementById('dailyModalLabel'),
+  dailyModalSkipBtn: document.getElementById('dailyModalSkipBtn'),
+  dailyModalPlayBtn: document.getElementById('dailyModalPlayBtn'),
 };
 
 function trackKey(track) {
@@ -269,7 +285,12 @@ function createYoutubePlayer(videoId, autoPlay) {
         } else if (code === 2 || code === 0) {
           clearImmersiveTimer();
         }
-        if (code === 0 && (state.mode.type === 'CRATE_RADIO' || state.mode.type === 'WEEKLY_CRATE')) {
+        if (
+          code === 0 &&
+          (state.store.preferences.autoPlayNext !== false ||
+            state.mode.type === 'CRATE_RADIO' ||
+            state.mode.type === 'WEEKLY_CRATE')
+        ) {
           digNext(true);
         }
         renderControls();
@@ -1212,6 +1233,19 @@ const menuActions = {
     persistStore();
     refreshMenu();
   },
+  setAutoPlayNext(enabled) {
+    state.store.preferences.autoPlayNext = !!enabled;
+    persistStore();
+    refreshMenu();
+  },
+  setDailyPopupEnabled(enabled) {
+    state.store.preferences.dailyPopupEnabled = !!enabled;
+    persistStore();
+    refreshMenu();
+  },
+  previewDailyPopup() {
+    checkDailyPopup(true);
+  },
   openYoutubeLogin() {
     api.openYoutubeLogin();
   },
@@ -1220,6 +1254,22 @@ const menuActions = {
     state.store.preferences.youtubeSignedInHint = false;
     persistStore();
     menuActions.reloadPlayer();
+    refreshMenu();
+  },
+  openCrateDropLogin() {
+    api.openCrateDropLogin();
+  },
+  async refreshCrateDropAccount() {
+    await syncCrateDropAccount();
+    refreshMenu();
+  },
+  async logoutCrateDrop() {
+    await api.logoutCrateDrop();
+    state.store.preferences.crateDropSignedInHint = false;
+    state.store.preferences.crateDropLabel = null;
+    state.weeklyItems = [];
+    state.risingItems = [];
+    persistStore();
     refreshMenu();
   },
   toggleVideoOverlay() {
@@ -1277,6 +1327,80 @@ function openMenu(dest = 'INDEX') {
       state.isLoadingRising = false;
       if (state.menuDest === 'RISING') refreshMenu();
     });
+  }
+  if (dest === 'SETTINGS') {
+    syncCrateDropAccount().then(() => {
+      if (state.menuDest === 'SETTINGS') refreshMenu();
+    });
+  }
+}
+
+// ---- 每日一碟首次启动弹窗 & CrateDrop 账户状态同步 ----
+function localTodayKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function hideDailyModal() {
+  el.dailyModalOverlay.classList.add('hidden');
+}
+
+function showDailyModal(dateStr, track) {
+  state.dailyModalData = { date: dateStr, track };
+  el.dailyModalDate.textContent = `TODAY'S DIG · ${dateStr || localTodayKey()}`;
+  el.dailyModalTitle.textContent = track.title || '今日一碟';
+  el.dailyModalMeta.textContent = trackSubtitleLine(track) || track.artist || '';
+  const extra = [track.label, track.catalogNumber, track.format].filter(Boolean).join(' · ');
+  el.dailyModalLabel.textContent = extra ? extra.toUpperCase() : 'DAILY GLOBAL RECORD';
+
+  const cover = bestCoverUrl(track);
+  if (cover) {
+    el.dailyModalCover.src = cover;
+    el.dailyModalCover.classList.remove('hidden');
+    el.dailyModalCoverPlaceholder.classList.add('hidden');
+  } else {
+    el.dailyModalCover.classList.add('hidden');
+    el.dailyModalCoverPlaceholder.classList.remove('hidden');
+  }
+  el.dailyModalOverlay.classList.remove('hidden');
+}
+
+async function checkDailyPopup(forcePreview = false) {
+  const today = localTodayKey();
+  if (!forcePreview) {
+    if (state.store.preferences.dailyPopupEnabled === false) return;
+    if (state.store.preferences.lastDailyPopupDate === today) return;
+  }
+  try {
+    const res = await api.fetchDaily();
+    if (!res?.track) return;
+    const dateKey = res.date || today;
+    if (!forcePreview && state.store.preferences.lastDailyPopupDate === dateKey) return;
+    state.store.preferences.lastDailyPopupDate = dateKey;
+    persistStore();
+    showDailyModal(dateKey, res.track);
+  } catch {
+    // 静默忽略，不影响正常启动淘碟
+  }
+}
+
+async function syncCrateDropAccount() {
+  try {
+    const info = await api.fetchCrateDropAccount();
+    state.store.preferences.crateDropSignedInHint = !!info?.signedIn;
+    if (info?.signedIn) {
+      const base = info.username ? `@${info.username}` : info.displayName || '';
+      const proTag = info.isPro ? (base ? `${base} · PRO` : 'PRO') : base;
+      state.store.preferences.crateDropLabel = proTag || null;
+    } else {
+      state.store.preferences.crateDropLabel = null;
+    }
+    persistStore();
+  } catch {
+    // ignore
   }
 }
 
@@ -1380,11 +1504,26 @@ function bindEvents() {
       if (state.menuDest) closeMenu();
       else openMenu('INDEX');
     } else if (e.key === 'Escape') {
-      if (state.showVideoOverlay) menuActions.toggleVideoOverlay();
+      if (!el.dailyModalOverlay.classList.contains('hidden')) hideDailyModal();
+      else if (state.showVideoOverlay) menuActions.toggleVideoOverlay();
       else if (state.menuDest) closeMenu();
       else if (state.isImmersive) setImmersive(false);
     }
   });
+
+  el.dailyModalCloseBtn.onclick = () => hideDailyModal();
+  el.dailyModalSkipBtn.onclick = () => hideDailyModal();
+  el.dailyModalOverlay.onclick = (e) => {
+    if (e.target === el.dailyModalOverlay) hideDailyModal();
+  };
+  el.dailyModalPlayBtn.onclick = () => {
+    const data = state.dailyModalData;
+    hideDailyModal();
+    if (data?.track) {
+      state.mode = { type: 'TODAY_DIG', date: data.date || localTodayKey() };
+      presentTrack(data.track, true);
+    }
+  };
 
   window.addEventListener('mousemove', onUserActivity);
   window.addEventListener('resize', () => {
@@ -1396,7 +1535,14 @@ function bindEvents() {
     state.store.preferences.youtubeSignedInHint = true;
     persistStore();
     menuActions.reloadPlayer();
-    if (state.menuDest === 'SETTINGS') refreshMenu();
+    if (state.menuDest === 'SETTINGS' || state.menuDest === 'INDEX') refreshMenu();
+  });
+
+  api.onCrateDropLoginClosed(async () => {
+    state.weeklyItems = [];
+    state.risingItems = [];
+    await syncCrateDropAccount();
+    if (state.menuDest === 'SETTINGS' || state.menuDest === 'INDEX') refreshMenu();
   });
 
   bindSeekInteraction();
@@ -1424,7 +1570,11 @@ async function bootstrap() {
   // 自动拉取首张唱片（默认就绪不突发吵声，点击播放或按 DIG 自动播放）
   digNext(false);
 
-  // 后台静默同步 630+ 风格、厂牌表与 52 周当前周次
+  // 每天首次打开软件时弹出「今日一碟」盲盒卡片
+  checkDailyPopup(false);
+
+  // 后台静默同步 CrateDrop 账户状态、630+ 风格、厂牌表与 52 周当前周次
+  syncCrateDropAccount();
   api.fetchStyles().then((remote) => {
     if (remote?.length) state.allStyles = [...new Set([...CURATED_STYLES, ...remote])];
   }).catch(() => {});

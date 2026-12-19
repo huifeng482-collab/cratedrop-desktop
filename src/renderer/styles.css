@@ -1174,3 +1174,158 @@ body {
   width: 240px;
   height: 180px;
 }
+
+/* ===== 账户管理双行扁平卡片 ===== */
+.account-card {
+  border: 1px solid var(--hairline);
+  border-radius: 3px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.account-card-left {
+  min-width: 0;
+  flex: 1;
+}
+
+.account-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.account-status-badge {
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+
+.account-status-badge.signed-in {
+  color: var(--signal-red);
+}
+
+.account-card-desc {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.account-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ===== 每日首次启动「今日一碟」极简弹窗 ===== */
+.daily-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 30, 29, 0.34);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.daily-modal {
+  width: 100%;
+  max-width: 520px;
+  background: var(--surface-base);
+  border: 1px solid var(--ink-primary);
+  border-radius: 4px;
+}
+
+.daily-modal-top {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.daily-modal-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: var(--ink-secondary);
+}
+
+.daily-modal-body {
+  padding: 20px 18px;
+  display: grid;
+  grid-template-columns: 156px 1fr;
+  gap: 20px;
+  align-items: center;
+}
+
+.daily-modal-cover-frame {
+  width: 156px;
+  height: 156px;
+  border: 1px solid var(--hairline);
+  border-radius: 3px;
+  padding: 4px;
+  background: var(--surface-base);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.daily-modal-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 2px;
+  display: block;
+}
+
+.daily-modal-info {
+  min-width: 0;
+}
+
+.daily-modal-tag {
+  font-size: 11px;
+  color: var(--ink-secondary);
+  margin-bottom: 6px;
+}
+
+.daily-modal-title {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.28;
+  color: var(--ink-primary);
+}
+
+.daily-modal-meta {
+  font-size: 13px;
+  color: var(--ink-secondary);
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.daily-modal-sub {
+  font-size: 11px;
+  color: var(--ink-tertiary);
+  margin-top: 8px;
+}
+
+.daily-modal-actions {
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

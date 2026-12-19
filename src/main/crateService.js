@@ -3,8 +3,14 @@ const LRCLIB_URL = 'https://lrclib.net/api';
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
 
+let fetchImpl = (...args) => fetch(...args);
+
+function setFetchImpl(fn) {
+  if (typeof fn === 'function') fetchImpl = fn;
+}
+
 async function fetchJson(url, extraHeaders = {}) {
-  const res = await fetch(url, {
+  const res = await fetchImpl(url, {
     headers: {
       'User-Agent': USER_AGENT,
       Accept: 'application/json',
@@ -31,7 +37,7 @@ async function fetchJson(url, extraHeaders = {}) {
 
 async function fetchHtml(path) {
   const clean = path.startsWith('/') ? path : `/${path}`;
-  const res = await fetch(`${BASE_URL}${clean}`, {
+  const res = await fetchImpl(`${BASE_URL}${clean}`, {
     headers: {
       'User-Agent': USER_AGENT,
       Accept: 'text/html,application/xhtml+xml',
@@ -41,6 +47,62 @@ async function fetchHtml(path) {
   });
   if (!res.ok) throw new Error(`页面加载失败 (HTTP ${res.status})`);
   return res.text();
+}
+
+async function fetchCrateDropAccount() {
+  try {
+    const [profileRes, subRes] = await Promise.all([
+      fetchImpl(`${BASE_URL}/api/community/profile`, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', Referer: `${BASE_URL}/` },
+        signal: AbortSignal.timeout(12000),
+      }).catch(() => null),
+      fetchImpl(`${BASE_URL}/api/account/subscription`, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', Referer: `${BASE_URL}/` },
+        signal: AbortSignal.timeout(12000),
+      }).catch(() => null),
+    ]);
+
+    let signedIn = false;
+    let username = null;
+    let displayName = null;
+    let isPro = false;
+
+    if (profileRes && profileRes.ok) {
+      const p = await profileRes.json().catch(() => null);
+      if (p?.profile || p?.user || p?.signedIn) {
+        signedIn = true;
+        username = p?.profile?.username || p?.username || null;
+        displayName = p?.profile?.display_name || p?.displayName || username;
+      }
+    }
+
+    if (subRes && subRes.ok) {
+      const s = await subRes.json().catch(() => null);
+      if (s && s.status && s.status !== 'anonymous') {
+        signedIn = true;
+      }
+      if (s?.isPro || s?.active || s?.status === 'active' || s?.status === 'trialing') {
+        signedIn = true;
+        isPro = true;
+      }
+    }
+
+    // 兜底用 /api/journey 返回的 signedIn 标记准确检测会话状态
+    if (!signedIn) {
+      const jRes = await fetchImpl(`${BASE_URL}/api/journey`, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', Referer: `${BASE_URL}/` },
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null);
+      if (jRes && jRes.ok) {
+        const j = await jRes.json().catch(() => null);
+        if (j?.signedIn) signedIn = true;
+      }
+    }
+
+    return { signedIn, username, displayName, isPro };
+  } catch {
+    return { signedIn: false, username: null, displayName: null, isPro: false };
+  }
 }
 
 function decodeHtmlEntities(input = '') {
@@ -471,6 +533,8 @@ async function fetchLyrics(artist = '', title = '') {
 
 module.exports = {
   BASE_URL,
+  setFetchImpl,
+  fetchCrateDropAccount,
   discoverTrack,
   fetchDaily,
   fetchFlip,

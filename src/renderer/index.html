@@ -187,6 +187,35 @@
         <div id="menuBody" class="menu-body"></div>
       </section>
 
+      <!-- ===== 每日首次启动「今日一碟」极简弹窗 ===== -->
+      <div id="dailyModalOverlay" class="daily-modal-overlay hidden">
+        <div class="daily-modal">
+          <div class="daily-modal-top">
+            <div class="daily-modal-kicker mono">
+              <span class="signal-dot"></span>
+              <span id="dailyModalDate">TODAY'S DIG</span>
+            </div>
+            <button id="dailyModalCloseBtn" class="win-btn" title="关闭">×</button>
+          </div>
+          <div class="daily-modal-body">
+            <div class="daily-modal-cover-frame">
+              <img id="dailyModalCover" class="daily-modal-cover hidden" alt="Today's Dig cover" />
+              <div id="dailyModalCoverPlaceholder" class="cover-placeholder mono">TODAY'S DIG</div>
+            </div>
+            <div class="daily-modal-info">
+              <div class="mono daily-modal-tag">每日一碟 · 全球统一盲盒</div>
+              <h3 id="dailyModalTitle" class="daily-modal-title">—</h3>
+              <div id="dailyModalMeta" class="daily-modal-meta">—</div>
+              <div id="dailyModalLabel" class="daily-modal-sub mono">—</div>
+            </div>
+          </div>
+          <div class="daily-modal-actions">
+            <button id="dailyModalSkipBtn" class="ghost-action-btn">今日跳过</button>
+            <button id="dailyModalPlayBtn" class="flat-btn-primary">立即试听今日一碟</button>
+          </div>
+        </div>
+      </div>
+
       <!-- ===== YouTube IFrame 宿主容器（默认合规隐蔽，点“画面”可前台浮层查看） ===== -->
       <div id="ytHostWrapper" class="yt-host-hidden">
         <div id="ytOverlayHeader" class="yt-overlay-header hidden">

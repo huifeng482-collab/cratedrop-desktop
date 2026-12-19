@@ -8,7 +8,8 @@ const PARTITION = 'persist:cratedrop';
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
 
 let mainWindow = null;
-let loginWindow = null;
+let youtubeLoginWindow = null;
+let crateDropLoginWindow = null;
 let localServer = null;
 let localServerPort = 0;
 
@@ -25,7 +26,12 @@ const DEFAULT_STORE = {
   journeyStamps: {},
   preferences: {
     immersiveDelaySeconds: 12,
+    autoPlayNext: true,
+    dailyPopupEnabled: true,
+    lastDailyPopupDate: null,
     youtubeSignedInHint: false,
+    crateDropSignedInHint: false,
+    crateDropLabel: null,
     leftVisualMode: 'cover', // 'cover' | 'osc'
     oscMode: 'wave', // 'wave' | 'fft' | 'xy'
     savedFilter: {
@@ -120,6 +126,9 @@ function startLocalRendererServer() {
 function configureSession() {
   const ses = session.fromPartition(PARTITION);
 
+  // 让 crateService 复用当前持久化分区的 Cookie 与系统网络配置，登录 CrateDrop 后自动带会话请求
+  crateService.setFetchImpl((url, options) => ses.fetch(url, options));
+
   // 为发往 YouTube 嵌入式播放器的请求注入合法 HTTPS Referer，彻底杜绝 Error 153
   ses.webRequest.onBeforeSendHeaders(
     {
@@ -189,11 +198,11 @@ async function createMainWindow() {
 }
 
 function openYoutubeLoginWindow() {
-  if (loginWindow && !loginWindow.isDestroyed()) {
-    loginWindow.focus();
+  if (youtubeLoginWindow && !youtubeLoginWindow.isDestroyed()) {
+    youtubeLoginWindow.focus();
     return;
   }
-  loginWindow = new BrowserWindow({
+  youtubeLoginWindow = new BrowserWindow({
     width: 500,
     height: 680,
     title: '登录 YouTube Premium 账户 · CrateDrop',
@@ -207,16 +216,62 @@ function openYoutubeLoginWindow() {
     },
   });
 
-  loginWindow.loadURL(
+  youtubeLoginWindow.loadURL(
     'https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F',
   );
 
-  loginWindow.on('closed', () => {
-    loginWindow = null;
+  youtubeLoginWindow.on('closed', () => {
+    youtubeLoginWindow = null;
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('youtube-login-closed');
     }
   });
+}
+
+function openCrateDropLoginWindow() {
+  if (crateDropLoginWindow && !crateDropLoginWindow.isDestroyed()) {
+    crateDropLoginWindow.focus();
+    return;
+  }
+  crateDropLoginWindow = new BrowserWindow({
+    width: 500,
+    height: 700,
+    title: '登录 CrateDrop 账户 · CrateDrop',
+    backgroundColor: '#F2EFE9',
+    autoHideMenuBar: true,
+    parent: mainWindow || undefined,
+    webPreferences: {
+      partition: PARTITION,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  crateDropLoginWindow.loadURL('https://www.cratedrop.app/login');
+
+  crateDropLoginWindow.on('closed', () => {
+    crateDropLoginWindow = null;
+    cache.weekly = null;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('cratedrop-login-closed');
+    }
+  });
+}
+
+async function clearCookiesForDomains(domains) {
+  const ses = session.fromPartition(PARTITION);
+  const allCookies = await ses.cookies.get({});
+  for (const cookie of allCookies) {
+    const host = (cookie.domain || '').replace(/^\./, '').toLowerCase();
+    if (!domains.some((d) => host === d || host.endsWith(`.${d}`))) continue;
+    const protocol = cookie.secure ? 'https' : 'http';
+    const cookieUrl = `${protocol}://${host}${cookie.path || '/'}`;
+    try {
+      await ses.cookies.remove(cookieUrl, cookie.name);
+    } catch {
+      // ignore single cookie removal failure
+    }
+  }
 }
 
 // ---- IPC 处理器 ----
@@ -249,16 +304,26 @@ function registerIpc() {
     return false;
   });
 
-  // YouTube 账户登录/注销
+  // YouTube & CrateDrop 双账户独立登录/注销（分域清除 Cookie，互不干扰）
   ipcMain.handle('youtube:openLogin', () => {
     openYoutubeLoginWindow();
     return true;
   });
   ipcMain.handle('youtube:logout', async () => {
-    const ses = session.fromPartition(PARTITION);
-    await ses.clearStorageData({ storages: ['cookies'] });
+    await clearCookiesForDomains(['youtube.com', 'youtube-nocookie.com', 'google.com', 'googlevideo.com']);
     return true;
   });
+
+  ipcMain.handle('cratedrop:openLogin', () => {
+    openCrateDropLoginWindow();
+    return true;
+  });
+  ipcMain.handle('cratedrop:logout', async () => {
+    await clearCookiesForDomains(['cratedrop.app', 'supabase.co']);
+    cache.weekly = null;
+    return true;
+  });
+  ipcMain.handle('cratedrop:status', () => crateService.fetchCrateDropAccount());
 
   // 本地持久化 Store
   ipcMain.handle('store:load', () => readStore());

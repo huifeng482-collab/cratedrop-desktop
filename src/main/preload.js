@@ -7,13 +7,22 @@ contextBridge.exposeInMainWorld('crateApi', {
   close: () => ipcRenderer.invoke('window:close'),
   openExternal: (url) => ipcRenderer.invoke('window:openExternal', url),
 
-  // YouTube Premium 账户
+  // YouTube & CrateDrop 账户
   openYoutubeLogin: () => ipcRenderer.invoke('youtube:openLogin'),
   logoutYoutube: () => ipcRenderer.invoke('youtube:logout'),
   onYoutubeLoginClosed: (cb) => {
     const listener = () => cb();
     ipcRenderer.on('youtube-login-closed', listener);
     return () => ipcRenderer.removeListener('youtube-login-closed', listener);
+  },
+
+  openCrateDropLogin: () => ipcRenderer.invoke('cratedrop:openLogin'),
+  logoutCrateDrop: () => ipcRenderer.invoke('cratedrop:logout'),
+  fetchCrateDropAccount: () => ipcRenderer.invoke('cratedrop:status'),
+  onCrateDropLoginClosed: (cb) => {
+    const listener = () => cb();
+    ipcRenderer.on('cratedrop-login-closed', listener);
+    return () => ipcRenderer.removeListener('cratedrop-login-closed', listener);
   },
 
   // 本地持久化 Store

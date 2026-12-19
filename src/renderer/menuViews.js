@@ -91,7 +91,7 @@ export function renderMenuView({ destination, state, container, headingEl, subhe
       break;
     case 'SETTINGS':
       headingEl.textContent = '05 // 偏好设置';
-      subheadingEl.textContent = 'SYSTEM PREFERENCES · 沉浸、示波器与 YouTube 账户';
+      subheadingEl.textContent = 'SYSTEM PREFERENCES · 播放、沉浸与双账户管理';
       renderSettings(state, container, actions);
       break;
     default:
@@ -118,8 +118,10 @@ function renderIndexSheet(state, container, actions) {
     ? state.store.notes.filter((n) => n.trackKey === actions.trackKey(state.currentTrack)).length
     : 0;
   const stampedCount = Object.keys(state.store.journeyStamps || {}).length;
-  const delayLabel = prefs.immersiveDelaySeconds === 0 ? '沉浸已关' : `沉浸 ${prefs.immersiveDelaySeconds}s`;
-  const ytLabel = prefs.youtubeSignedInHint ? 'YouTube 已登录' : 'YouTube 账户';
+  const delayLabel = prefs.immersiveDelaySeconds === 0 ? '沉浸关' : `沉浸 ${prefs.immersiveDelaySeconds}s`;
+  const autoLabel = prefs.autoPlayNext !== false ? '连播开' : '单曲停';
+  const signedCount = (prefs.youtubeSignedInHint ? 1 : 0) + (prefs.crateDropSignedInHint ? 1 : 0);
+  const accLabel = signedCount === 2 ? '双账户已登录' : signedCount === 1 ? '1 账户已登录' : '账户管理';
 
   const row = (id, title, trailing, active = false) => `
     <button class="index-row" data-nav="${id}">
@@ -171,7 +173,7 @@ function renderIndexSheet(state, container, actions) {
 
         <div class="index-section">
           <div class="index-sec-header mono">05 // 系统设置</div>
-          ${row('SETTINGS', '偏好设置', `${delayLabel} · ${ytLabel}`, false)}
+          ${row('SETTINGS', '偏好设置', `${autoLabel} · ${delayLabel} · ${accLabel}`, false)}
         </div>
       </div>
     </div>
@@ -765,8 +767,41 @@ function renderLocalCrate(state, container, actions) {
 
 function renderSettings(state, container, actions) {
   const prefs = state.store.preferences;
+  const autoPlayOn = prefs.autoPlayNext !== false;
+  const dailyPopupOn = prefs.dailyPopupEnabled !== false;
+  const cdSigned = !!prefs.crateDropSignedInHint;
+  const cdStatusText = cdSigned
+    ? prefs.crateDropLabel
+      ? `已登录 · ${prefs.crateDropLabel}`
+      : '已登录会话'
+    : '未登录 / 访客';
+
   container.innerHTML = `
     <div class="subpage-container">
+      <div class="flat-group-title">播放与启动偏好</div>
+      <div class="account-card">
+        <div class="account-card-left">
+          <div class="account-card-title">播完自动连播</div>
+          <div class="account-card-desc">当前唱片播放结束后，自动按所处探索模式抽取并播放下一张。</div>
+        </div>
+        <div class="account-card-actions">
+          <button id="autoPlayOnBtn" class="flat-chip ${autoPlayOn ? 'active' : ''}">开启</button>
+          <button id="autoPlayOffBtn" class="flat-chip ${!autoPlayOn ? 'active' : ''}">关闭</button>
+        </div>
+      </div>
+
+      <div class="account-card">
+        <div class="account-card-left">
+          <div class="account-card-title">每日一碟首次启动弹窗</div>
+          <div class="account-card-desc">每天第一次打开软件时弹出当日全球统一盲盒唱片，当天不重复打扰。</div>
+        </div>
+        <div class="account-card-actions">
+          <button id="dailyPopOnBtn" class="flat-chip ${dailyPopupOn ? 'active' : ''}">开启</button>
+          <button id="dailyPopOffBtn" class="flat-chip ${!dailyPopupOn ? 'active' : ''}">关闭</button>
+          <button id="dailyPopPreviewBtn" class="flat-mini-btn">预览</button>
+        </div>
+      </div>
+
       <div class="flat-group-title">自动进入沉浸态延迟</div>
       <p class="sub-desc">播放且无鼠标/键盘交互达到设定时间后，自动隐藏顶栏与底栏，只保留左栏封面/示波器与右栏同步歌词。</p>
       <div class="chip-grid">
@@ -775,17 +810,40 @@ function renderSettings(state, container, actions) {
         `).join('')}
       </div>
 
-      <div class="flat-group-title">YOUTUBE PREMIUM 账户管理</div>
-      <p class="sub-desc">通过独立窗口登录您的 Google / YouTube Premium 账户，与主播放器共享持久化 Cookie 实现免广告连续淘碟。</p>
-      <div class="flat-box" style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:13px;">当前登录状态</span>
-        <span class="mono" style="font-size:12px;color:${prefs.youtubeSignedInHint ? 'var(--signal-red)' : 'var(--ink-secondary)'};">
-          ${prefs.youtubeSignedInHint ? '已登录会话' : '未登录 / 访客'}
-        </span>
+      <div class="flat-group-title">账户管理 · YOUTUBE &amp; CRATEDROP</div>
+      <p class="sub-desc">两个账户共享安全持久化会话且支持独立退出，互不影响。</p>
+
+      <div class="account-card">
+        <div class="account-card-left">
+          <div class="account-card-title-row">
+            <span class="account-card-title">YouTube Premium 账户</span>
+            <span class="account-status-badge mono ${prefs.youtubeSignedInHint ? 'signed-in' : ''}">
+              ${prefs.youtubeSignedInHint ? '● 已登录会话' : '未登录 / 访客'}
+            </span>
+          </div>
+          <div class="account-card-desc">登录 Google / YouTube Premium 账户后，内嵌播放器免广告连续播放。</div>
+        </div>
+        <div class="account-card-actions">
+          <button id="ytLoginBtn" class="flat-btn-primary">登录 / 验证</button>
+          ${prefs.youtubeSignedInHint ? '<button id="ytLogoutBtn" class="flat-btn-secondary">退出</button>' : ''}
+        </div>
       </div>
-      <div class="btn-bar">
-        <button id="ytLoginBtn" class="flat-btn-primary">登录 / 验证 YouTube 账户</button>
-        ${prefs.youtubeSignedInHint ? '<button id="ytLogoutBtn" class="flat-btn-secondary">清除登录会话</button>' : ''}
+
+      <div class="account-card">
+        <div class="account-card-left">
+          <div class="account-card-title-row">
+            <span class="account-card-title">CrateDrop 账户</span>
+            <span class="account-status-badge mono ${cdSigned ? 'signed-in' : ''}">
+              ${cdSigned ? `● ${esc(cdStatusText)}` : esc(cdStatusText)}
+            </span>
+          </div>
+          <div class="account-card-desc">登录你的 CrateDrop 官网账号，以登录态访问本周唱片箱、环球之旅与 Pro 飙升榜。</div>
+        </div>
+        <div class="account-card-actions">
+          <button id="cdLoginBtn" class="flat-btn-primary">登录 / 验证</button>
+          <button id="cdRefreshBtn" class="flat-mini-btn" title="刷新登录状态">刷新</button>
+          ${cdSigned ? '<button id="cdLogoutBtn" class="flat-btn-secondary">退出</button>' : ''}
+        </div>
       </div>
 
       <div class="flat-group-title">内嵌播放器诊断</div>
@@ -796,12 +854,27 @@ function renderSettings(state, container, actions) {
     </div>
   `;
 
+  container.querySelector('#autoPlayOnBtn').onclick = () => actions.setAutoPlayNext(true);
+  container.querySelector('#autoPlayOffBtn').onclick = () => actions.setAutoPlayNext(false);
+  container.querySelector('#dailyPopOnBtn').onclick = () => actions.setDailyPopupEnabled(true);
+  container.querySelector('#dailyPopOffBtn').onclick = () => actions.setDailyPopupEnabled(false);
+  container.querySelector('#dailyPopPreviewBtn').onclick = () => {
+    actions.closeMenu();
+    actions.previewDailyPopup();
+  };
+
   container.querySelectorAll('[data-imm]').forEach((b) => {
     b.onclick = () => actions.setImmersiveDelay(Number(b.dataset.imm));
   });
   container.querySelector('#ytLoginBtn').onclick = () => actions.openYoutubeLogin();
-  const lo = container.querySelector('#ytLogoutBtn');
-  if (lo) lo.onclick = () => actions.logoutYoutube();
+  const ytOut = container.querySelector('#ytLogoutBtn');
+  if (ytOut) ytOut.onclick = () => actions.logoutYoutube();
+
+  container.querySelector('#cdLoginBtn').onclick = () => actions.openCrateDropLogin();
+  container.querySelector('#cdRefreshBtn').onclick = () => actions.refreshCrateDropAccount();
+  const cdOut = container.querySelector('#cdLogoutBtn');
+  if (cdOut) cdOut.onclick = () => actions.logoutCrateDrop();
+
   container.querySelector('#diagShowBtn').onclick = () => { actions.closeMenu(); actions.toggleVideoOverlay(); };
   container.querySelector('#diagReloadBtn').onclick = () => actions.reloadPlayer();
 }

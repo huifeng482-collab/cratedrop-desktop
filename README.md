@@ -19,7 +19,7 @@
   - **探索模式**：随机风格（支持从 Discogs 630+ 风格池中抽定风格锁定连挖，或全盲盒每次 `DIG` 切换）、自定义筛选（流派、细分风格、年代区间、国家/地区、冷门度播放量阈值 `<5K`、载体格式、厂牌与关键词）。
   - **当前唱片延伸**：顺藤摸瓜（Dig Deeper：基于 Discogs 元数据按同艺人/制作人/厂牌/相似风格深挖）、漫游电台（Crate Radio：并发拉取 10 首渐进漂移队列自动连播）、本地曲目笔记（附播放时间戳）。
   - **CrateDrop 发现馆**：今日一碟（Today's Dig）、历史上的今天（On This Day）、本周唱片箱（Weekly Crate）、52 周环球唱片之旅（Dig Journey + 本地打卡）、飙升榜（Rising）、月度采样挑战（Sample Flip）、以及风格图谱 / 年代世界地图 / 独立厂牌浏览。
-  - **个人唱片箱与 YouTube Premium 适配**：本地 JSON 持久化收藏、历史与笔记；独立窗口共享持久化 Cookie 登录 YouTube Premium 实现免广告播放，内置合法 HTTPS Referer 注入防止触发 Error 153。
+  - **个人唱片箱、自动连播与双账户管理**：本地 JSON 持久化收藏、历史与笔记；支持全局播完自动连播与每天首次启动弹出「今日一碟」晨间盲盒；在偏好设置中统一管理 YouTube Premium 与 CrateDrop 双账户独立登录/退出，内置合法 HTTPS Referer 注入防止触发 Error 153。
 
 ---
 
